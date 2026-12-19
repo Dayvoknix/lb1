@@ -16,9 +16,10 @@ Writes tools/symbols/pc-names.csv: pc_addr,mac_addr,mac_name,demangled,method,ro
 method: confirmed (tools/symbols/confirmed.txt, by hand) > strings > calls >
 order / gapfill (hints: verify against the code). tools/symbols/rejected.txt
 drops pairs proven wrong.
-Usage: tools/macnames.py [--pc orig/LEGOBatman.exe] [--mac "orig/donors/mac/LEGO Batman"]
+Usage: tools/macnames.py  (reads orig/LEGOBatman.exe, "orig/donors/mac/LEGO Batman"
+       and ghidra/LEGOBatman.exe.stats.tsv)
 """
-import bisect, csv, re, subprocess, sys
+import bisect, csv, hashlib, re, subprocess, sys
 from pathlib import Path
 import pefile, lief
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
@@ -27,6 +28,7 @@ from capstone.x86 import X86_OP_IMM, X86_OP_MEM
 ROOT = Path(__file__).resolve().parent.parent
 PC = ROOT / "orig/LEGOBatman.exe"
 MAC = ROOT / "orig/donors/mac/LEGO Batman"
+MAC_SHA256 = "0eea1a078d22b15cfd281ef7f8b238c7527b016edccd1314638dbf87b74b83fe"  # docs/credits.md
 STATS = ROOT / "ghidra/LEGOBatman.exe.stats.tsv"
 OUT = ROOT / "tools/symbols/pc-names.csv"
 MIN_STR = 6   # shorter strings are too likely to be shared format fragments
@@ -121,6 +123,9 @@ def load_pc():
     s.idx(); return s
 
 def load_mac():
+    if hashlib.sha256(MAC.read_bytes()).hexdigest() != MAC_SHA256:
+        sys.exit(f"macnames: {MAC} is not the 1.0.1 build tools/symbols/mac-1.0.1.nm was taken from "
+                 f"(sha256 {MAC_SHA256})")
     s = Side("mac")
     m = lief.MachO.parse(str(MAC)).at(0)
     segs = {}
